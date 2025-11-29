@@ -72,5 +72,13 @@ if __name__ == "__main__":
 
     image = transform(Image.open(args.image)).unsqueeze(0).to(device)
 
-    res = inference(image, model)
-    print("Image Tags: ", res)
+
+    tags_str, scores_data = inference(image, model)
+
+    print("Image Tags: ", tags_str)
+    print("Recognized Tags and Scores (List of Dictionaries):")
+
+    # scores_data の内容を表示
+    for item in scores_data:
+        print(f"  Tag: {item['tag']}, Score: {item['score']:.4f}")
+

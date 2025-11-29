@@ -382,20 +382,50 @@ class RAM_plus(nn.Module):
 
         logits = self.fc(tagging_embed[0]).squeeze(-1)
 
+        # 1. ロジットをシグモイド関数に通して [0, 1] の確率に変換
+        scores = torch.sigmoid(logits)
+        
+        # 2. 閾値処理によってタグのON/OFF（targets）を決定（ここまでは元コード通り）
         targets = torch.where(
-            torch.sigmoid(logits) > self.class_threshold.to(image.device),
+            scores > self.class_threshold.to(image.device),
             torch.tensor(1.0).to(image.device),
             torch.zeros(self.num_class).to(image.device))
 
         tag = targets.cpu().numpy()
         tag[:,self.delete_tag_index] = 0
         tag_output = []
+        
+        # 【新しい戻り値のための処理】認識されたタグとそのスコアのペアを格納するリスト
+        recognized_tags_with_scores = [] 
+        
         for b in range(bs):
             index = np.argwhere(tag[b] == 1)
             token = self.tag_list[index].squeeze(axis=1)
             tag_output.append(' | '.join(token))
+            
+            # 3. 認識されたタグのインデックスとスコアを取得
+            if len(index) > 0:
+                # 認識されたタグのインデックスに対応するスコアを取得
+                recognized_scores = scores[b, index.squeeze(axis=1)].cpu().numpy()
+                
+                # タグ名とスコアをペアにし、リストに追加
+                tag_name_list = token.tolist() # NumPy配列からPythonリストに変換
+                
+                # 各タグ名とそのスコアを辞書として格納
+                recognized_tags_with_scores.append([
+                    {'tag': tag_name, 'score': float(score)} 
+                    for tag_name, score in zip(tag_name_list, recognized_scores)
+                ])
+            else:
+                recognized_tags_with_scores.append([]) # 認識されたタグがない場合
 
-        return tag_output
+        # ----------------------------------------------------
+        # 【最終的な戻り値の変更】
+        # ----------------------------------------------------
+        
+        # タグ文字列のリストと、認識されたタグとスコアの辞書リストを返す
+        # バッチサイズが1と仮定し、最初の要素だけを返します。
+        return tag_output[0], recognized_tags_with_scores[0]
 
 
 # load RAM++ pretrained model parameters

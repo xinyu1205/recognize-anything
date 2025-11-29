@@ -41,6 +41,10 @@ def inference_ram(image, model):
 def inference_ram_openset(image, model):
 
     with torch.no_grad():
-        tags = model.generate_tag_openset(image)
+        # モデルからは (タグ文字列, スコア情報リスト) のタプルが返ってくるようになりました
+        tags, scores = model.generate_tag_openset(image)
 
-    return tags[0]
+    # 呼び出し元（メインスクリプト）に両方を返します
+    # 前回の修正でモデル内で [0] (バッチの先頭) を取り出しているので、
+    # ここではインデックス指定 [0] は不要です。そのまま返します。
+    return tags, scores
