@@ -680,6 +680,19 @@ class BertPreTrainedModel(PreTrainedModel):
         if isinstance(module, nn.Linear) and module.bias is not None:
             module.bias.data.zero_()
 
+    def invert_attention_mask(self, encoder_attention_mask):
+        """Vendored from transformers<5.12 ModuleUtilsMixin; upstream now emits a
+        deprecation warning here and points to transformers.masking_utils, whose API
+        shape differs (no longer a simple additive float mask), so vendoring keeps
+        this vendored BertModel's raw attention-score addition working unchanged."""
+        if encoder_attention_mask.dim() == 3:
+            encoder_extended_attention_mask = encoder_attention_mask[:, None, :, :]
+        if encoder_attention_mask.dim() == 2:
+            encoder_extended_attention_mask = encoder_attention_mask[:, None, None, :]
+        encoder_extended_attention_mask = encoder_extended_attention_mask.to(dtype=self.dtype)
+        encoder_extended_attention_mask = (1.0 - encoder_extended_attention_mask) * torch.finfo(self.dtype).min
+        return encoder_extended_attention_mask
+
     def get_head_mask(self, head_mask, num_hidden_layers, is_attention_chunked=False):
         """Vendored from transformers<5.0 ModuleUtilsMixin; head-mask support was
         removed upstream along with head pruning."""
