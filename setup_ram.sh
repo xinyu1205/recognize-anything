@@ -3,15 +3,32 @@
 #
 # recognize-anything vendors a copy of transformers' BertModel from v4.15
 # (see ram/models/bert.py) instead of importing it live, so it broke as
-# transformers moved internal APIs around. The vendored code has been
-# patched in this checkout (ram/models/bert.py, ram/models/utils.py) to
-# work with current transformers (validated against 5.14.1) — no version
-# pin is needed anymore.
+# transformers moved internal APIs around. That's fixed on the
+# fix/transformers-5-compat branch of https://github.com/agi-macharya/recognize-anything
+# (PR: https://github.com/xinyu1205/recognize-anything/pull/227), which this
+# script clones and installs — no transformers version pin is needed anymore.
 set -e
 
 VENV=".venv-ram"
+SRC_DIR="recognize-anything-src"
+SRC_REPO="https://github.com/agi-macharya/recognize-anything.git"
+SRC_BRANCH="fix/transformers-5-compat"
 WEIGHTS_DIR="models/ram_plus"
 WEIGHTS_FILE="$WEIGHTS_DIR/ram_plus_swin_large_14m.pth"
+
+# ---------------------------------------------------------------------------
+# 0. Clone the patched branch (editable installs need a real local directory,
+#    pip/uv can't -e install straight from a git URL)
+# ---------------------------------------------------------------------------
+if [ ! -d "$SRC_DIR" ]; then
+    echo "Cloning $SRC_BRANCH from $SRC_REPO …"
+    git clone --branch "$SRC_BRANCH" --single-branch "$SRC_REPO" "$SRC_DIR"
+else
+    echo "$SRC_DIR already exists, pulling latest $SRC_BRANCH …"
+    git -C "$SRC_DIR" fetch origin "$SRC_BRANCH"
+    git -C "$SRC_DIR" checkout "$SRC_BRANCH"
+    git -C "$SRC_DIR" reset --hard "origin/$SRC_BRANCH"
+fi
 
 # ---------------------------------------------------------------------------
 # 1. Create venv
@@ -40,14 +57,14 @@ if ! "$VENV/bin/python" -c "import torch" 2>/dev/null; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Install recognize-anything deps (latest transformers, no pin) + this
-#    checkout's patched ram package in editable mode
+# 3. Install recognize-anything deps (latest transformers, no pin) + the
+#    patched ram package (editable, from the clone in step 0)
 # ---------------------------------------------------------------------------
 if ! "$VENV/bin/python" -c "import ram" 2>/dev/null; then
     echo "Installing recognize-anything deps with latest transformers …"
     uv pip install --python "$VENV/bin/python" \
         transformers timm pillow scipy fairscale
-    uv pip install --python "$VENV/bin/python" -e .
+    uv pip install --python "$VENV/bin/python" -e "$SRC_DIR"
 fi
 
 # ---------------------------------------------------------------------------
@@ -79,4 +96,4 @@ fi
 
 echo ""
 echo "Setup complete. Run inference with:"
-echo "  $VENV/bin/python inference_ram_plus.py --image images/demo/demo1.jpg --pretrained $WEIGHTS_FILE"
+echo "  $VENV/bin/python $SRC_DIR/inference_ram_plus.py --image $SRC_DIR/images/demo/demo1.jpg --pretrained $WEIGHTS_FILE"
