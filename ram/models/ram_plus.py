@@ -278,7 +278,8 @@ class RAM_plus(nn.Module):
 
 
     def generate_tag(self,
-                 image
+                 image,
+                 return_scores=False,
                  ):
 
         image_embeds = self.image_proj(self.visual_encoder(image))
@@ -318,24 +319,31 @@ class RAM_plus(nn.Module):
         )
 
         logits = self.fc(tagging_embed[0]).squeeze(-1)
+        probs = torch.sigmoid(logits)
 
         targets = torch.where(
-            torch.sigmoid(logits) > self.class_threshold.to(image.device),
+            probs > self.class_threshold.to(image.device),
             torch.tensor(1.0).to(image.device),
             torch.zeros(self.num_class).to(image.device))
 
         tag = targets.cpu().numpy()
         tag[:,self.delete_tag_index] = 0
+        probs_np = probs.detach().cpu().numpy()
         tag_output = []
         tag_output_chinese = []
+        tag_scores = []
         for b in range(bs):
             index = np.argwhere(tag[b] == 1)
             token = self.tag_list[index].squeeze(axis=1)
             tag_output.append(' | '.join(token))
             token_chinese = self.tag_list_chinese[index].squeeze(axis=1)
             tag_output_chinese.append(' | '.join(token_chinese))
+            if return_scores:
+                score = probs_np[b][index.squeeze(axis=1)]
+                tag_scores.append(dict(zip(token.tolist(), score.tolist())))
 
-
+        if return_scores:
+            return tag_output, tag_output_chinese, tag_scores
         return tag_output, tag_output_chinese
 
     def generate_tag_openset(self,
