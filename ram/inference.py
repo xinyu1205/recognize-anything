@@ -30,9 +30,12 @@ def inference_tag2text(image, model, input_tag="None"):
         return tag_predict[0], input_tag[0], caption[0]
 
 
-def inference_ram(image, model):
+def inference_ram(image, model, return_scores=False):
 
     with torch.no_grad():
+        if return_scores:
+            tags, tags_chinese, scores = model.generate_tag(image, return_scores=True)
+            return tags[0], tags_chinese[0], scores[0]
         tags, tags_chinese = model.generate_tag(image)
 
     return tags[0],tags_chinese[0]
